@@ -6,6 +6,7 @@ const path = require("path");
 const fs = require("fs/promises");
 const { MongoClient } = require("mongodb");
 const seoPages = require("./lib/seo-pages");
+const climateStats = require("./lib/climate-stats");
 const bluesky = require("./lib/bluesky");
 const news = require("./lib/news");
 const replies = require("./lib/replies");
@@ -201,6 +202,89 @@ app.get("/historico-aemet/:provincia", (req, res) => {
   const html = seoPages.renderProvincePage(slug, SITE_URL);
   if (!html) return res.status(404).type("html").send(seoPages.renderNotFoundPage());
   res.set("Cache-Control", PAGE_CACHE).type("html").send(html);
+});
+
+app.get(seoPages.RECORDS_PATH, (_req, res) => {
+  res.set("Cache-Control", PAGE_CACHE).type("html").send(seoPages.renderRecordsPage(SITE_URL));
+});
+
+app.get(seoPages.BIRTHDAY_PATH, (_req, res) => {
+  res.set("Cache-Control", PAGE_CACHE).type("html").send(seoPages.renderBirthdayPage(SITE_URL));
+});
+
+// «¿Qué tiempo hizo el día que naciste?»: un día de una estación y ese mismo día del calendario en todos sus años.
+// Solo lee de cada bloque de medio año la fila de ese día (proyección), así que son ~100 documentos diminutos por consulta.
+const dayLookupLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Demasiadas consultas seguidas. Espera un minuto." },
+});
+
+app.get("/api/dia", dayLookupLimiter, async (req, res) => {
+  const station = seoPages.getStationById(req.query.estacion);
+  const match = String(req.query.fecha || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!station || !match) return res.status(400).json({ error: "Elige una estación y una fecha válidas." });
+  const [, yearText, month, day] = match;
+  const year = Number(yearText);
+  const date = new Date(Date.UTC(year, Number(month) - 1, Number(day)));
+  const iso = `${yearText}-${month}-${day}`;
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso || iso < "1920-01-01" || iso > todayISO()) {
+    return res.status(400).json({ error: "Esa fecha no es válida: elige un día entre 1920 y hoy." });
+  }
+
+  const monthDay = `${month}-${day}`;
+  const half = Number(month) <= 6 ? 1 : 2;
+  const firstYear = Number(station.stats.firstDate.slice(0, 4));
+  const lastYear = Number(station.stats.lastDate.slice(0, 4));
+  const ids = [];
+  for (let y = firstYear; y <= lastYear; y += 1) ids.push(chunkKey(station.id, y, half));
+
+  let docs;
+  try {
+    const dbPromise = getMongoDb();
+    if (!dbPromise) throw new Error("sin base de datos");
+    docs = await (await dbPromise)
+      .collection("chunks")
+      .find({ _id: { $in: ids } }, { projection: { year: 1, [`rows.${monthDay}`]: 1 } })
+      .toArray();
+  } catch (error) {
+    logServerError("api.dia", error);
+    return res.status(503).json({ error: "No podemos consultar los datos ahora mismo. Prueba en un rato." });
+  }
+
+  const clean = (row, key) => (row && climateStats.plausible(key, row[key]) ? row[key] : null);
+  const years = docs
+    .map((doc) => {
+      const row = doc.rows && doc.rows[monthDay];
+      return { year: doc.year, tmax: clean(row, "tmax"), tmin: clean(row, "tmin"), prec: clean(row, "prec") };
+    })
+    .filter((y) => y.tmax !== null || y.tmin !== null)
+    .sort((a, b) => a.year - b.year);
+  const target = years.find((y) => y.year === year) || null;
+  const withMax = years.filter((y) => y.tmax !== null);
+  const withMin = years.filter((y) => y.tmin !== null);
+  const avg = (list, key) => (list.length ? Math.round((list.reduce((acc, y) => acc + y[key], 0) / list.length) * 10) / 10 : null);
+  const hottest = withMax.reduce((a, b) => (!a || b.tmax > a.tmax ? b : a), null);
+  const coldest = withMin.reduce((a, b) => (!a || b.tmin < a.tmin ? b : a), null);
+
+  // Los días de hace más de dos meses ya no cambian: la CDN los guarda una semana.
+  const old = Date.now() - date.getTime() > 60 * 86400000;
+  res.set("Cache-Control", old ? "public, s-maxage=604800, stale-while-revalidate=86400" : "public, s-maxage=3600");
+  res.json({
+    station: { id: station.id, nombre: station.nombre, provincia: station.provincia, slug: station.slug },
+    fecha: iso,
+    day: target,
+    rank: target && target.tmax !== null ? withMax.filter((y) => y.tmax > target.tmax).length + 1 : null,
+    years: withMax.length,
+    firstYear: years.length ? years[0].year : null,
+    lastYear: years.length ? years[years.length - 1].year : null,
+    meanTmax: avg(withMax, "tmax"),
+    meanTmin: avg(withMin, "tmin"),
+    hottest: hottest ? { year: hottest.year, value: hottest.tmax } : null,
+    coldest: coldest ? { year: coldest.year, value: coldest.tmin } : null,
+  });
 });
 
 // Ficha de cada estación con datos suficientes (capitales y el resto de data/stations.json).
