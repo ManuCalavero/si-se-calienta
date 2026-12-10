@@ -102,10 +102,6 @@
     },
     {
       "path": "/api/cron/bluesky-news",
-      "schedule": "30 11 * * *"
-    },
-    {
-      "path": "/api/cron/bluesky-news",
       "schedule": "30 16 * * *"
     }
   ],

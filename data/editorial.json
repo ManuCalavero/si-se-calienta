@@ -1,5 +1,5 @@
 {
-  "_nota": "Playbook editorial de Bluesky. Lo lee lib/bluesky.js. Reglas: solo datos propios (AEMET) o reposts de cuentas oficiales; nada de opinión, nombres personales ni cifras de coste. Menos posts y más llamativos (análisis del 18-nov-2026: 0 reposts en ~100 posts automáticos; lo que mejor funciona es una anomalía grande). Slots con kind «top»: la capital más alejada de lo normal 1991–2020 el último día medido (la misma capital no repite en 48 h; minAbsDiff: diferencia mínima en °C para publicar). kind «week» (weekday: 0 = domingo): resumen semanal con imagen de ranking y enlace a /temperaturas. kind «today»: gráfico de la ventana de ±7 días en torno a hoy, rotando capitales (everyNthDay: cada cuántos días). Slots sin kind: último día medido de una capital fija. Textos cortos, sin emojis y con varias redacciones alternas. likesPerRun: «me gusta» extra por pasada del cron de reposts.",
+  "_nota": "Playbook editorial de Bluesky. Lo lee lib/bluesky.js. Reglas: solo datos propios (AEMET) o reposts de cuentas oficiales; nada de opinión, nombres personales ni cifras de coste. Menos posts y más llamativos (análisis del 18-nov-2026: 0 reposts en ~100 posts automáticos; lo que mejor funciona es una anomalía grande). Slots con kind «top»: la capital más alejada de lo normal 1991–2020 el último día medido (la misma capital no repite en 48 h; minAbsDiff: diferencia mínima en °C para publicar). kind «week» (weekday: 0 = domingo): resumen semanal con imagen de ranking y enlace a /temperaturas. kind «today»: gráfico de la ventana de ±7 días en torno a hoy, rotando capitales (everyNthDay: cada cuántos días). kind «efemeride» (desde el 10-dic-2026, en lugar de la tercera noticia): «tal día como hoy», el récord de máxima o mínima de ese día del calendario en una capital (data/day-records.json, lo genera scripts/build-station-stats.js), con enlace a la herramienta del «día que naciste»; una capital no repite en 7 días. Slots sin kind: último día medido de una capital fija. Textos cortos, sin emojis y con varias redacciones alternas. likesPerRun: «me gusta» extra por pasada del cron de reposts.",
   "baseHashtags": [
     "CambioClimático"
   ],
@@ -12,6 +12,10 @@
       "hourMadrid": 11,
       "kind": "week",
       "weekday": 1
+    },
+    {
+      "hourMadrid": 12,
+      "kind": "efemeride"
     },
     {
       "hourMadrid": 14,
@@ -142,9 +146,9 @@
   "followMaxPerRun": 3,
   "likesPerRun": 3,
   "news": {
-    "_nota": "Noticias de terceros (cron /api/cron/bluesky-news, 3 pasadas al día). Una por pasada como mucho, hasta perDay. Solo clima, red eléctrica española y energía (18-nov-2026: fuera inventos y ciencia general, que diluían la cuenta). El tema de cada una sigue «order» según cuántas van hoy; si no hay noticia de ese tema se toma el siguiente. Fuentes «topical»: todo lo que publican encaja (salvo exclusiones); el resto solo entra si el titular habla de clima o energía. Las noticias de la red eléctrica española pasan al tema «red» venga de la fuente que venga. Antigüedad: se prueba cada escalón de «ageTiers» ([mínimo, máximo] en horas) y se usa el primero que tenga noticia, para no pisar la actualidad. El post es un comentario en primera persona en clave de oportunidad (de «comments», elegido por el asunto del titular; sin cifras, sin datos que no estén en la noticia, sin emojis ni estructuras «no es solo X, es Y») + «Vía <medio>» + tarjeta con el titular y el enlace a la noticia original. Sobre la cumbre del clima, comentarios neutros, sin opinión.",
+    "_nota": "Noticias de terceros (cron /api/cron/bluesky-news, 2 pasadas al día; 10-dic-2026: de 3 a 2 noticias, la tercera la sustituye la efeméride). Una por pasada como mucho, hasta perDay. Solo clima, red eléctrica española y energía (18-nov-2026: fuera inventos y ciencia general, que diluían la cuenta). El tema de cada una sigue «order» según cuántas van hoy; si no hay noticia de ese tema se toma el siguiente. Fuentes «topical»: todo lo que publican encaja (salvo exclusiones); el resto solo entra si el titular habla de clima o energía. Las noticias de la red eléctrica española pasan al tema «red» venga de la fuente que venga. Antigüedad: se prueba cada escalón de «ageTiers» ([mínimo, máximo] en horas) y se usa el primero que tenga noticia, para no pisar la actualidad. El post es un comentario en primera persona en clave de oportunidad (de «comments», elegido por el asunto del titular; sin cifras, sin datos que no estén en la noticia, sin emojis ni estructuras «no es solo X, es Y») + «Vía <medio>» + tarjeta con el titular y el enlace a la noticia original. Sobre la cumbre del clima, comentarios neutros, sin opinión.",
     "enabled": true,
-    "perDay": 3,
+    "perDay": 2,
     "ageTiers": [[48, 96], [24, 120], [12, 120]],
     "order": [
       "clima",

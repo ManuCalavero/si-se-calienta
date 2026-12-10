@@ -2,6 +2,7 @@
 //   data/stations.json       lista de estaciones (slug, nombre legible, provincia, coordenadas), para /estacion/:slug y /historico-aemet
 //   data/station-stats.json  cifras por estación (tendencia, récords, clima mes a mes, días de calor y helada)
 //   data/capital-stats.json  el resumen anual de las capitales, con el formato de siempre (lo leen el bot de Bluesky y build-og-images)
+//   data/day-records.json    por cada día del calendario, los récords de las capitales más alejados de la media (efeméride de Bluesky)
 // Las páginas leen estos archivos, así que no consultan la base por visita.
 // Uso: node scripts/build-station-stats.js   (necesita MONGODB_URI_READ en .env; en local, fuera del sandbox)
 require("dotenv").config({ quiet: true });
@@ -10,12 +11,15 @@ const path = require("path");
 const { MongoClient } = require("mongodb");
 
 const capitals = require("../data/capitals.json");
-const { MIN_DAYS_PER_YEAR, stationStats } = require("../lib/climate-stats");
+const { MIN_DAYS_PER_YEAR, stationStats, calendarRecords } = require("../lib/climate-stats");
 const { titleCase } = require("../lib/names");
 
 const MONGODB_DB = process.env.MONGODB_DB || "si_se_calienta";
 const DATA_DIR = path.join(__dirname, "..", "data");
 const CONCURRENCY = 4;
+// Candidatos que se guardan por día para la efeméride, de mayor a menor distancia a la media de ese día (en °C: con la
+// desviación típica salían casi siempre las Canarias). El bot publica el primero cuya capital no haya salido hace poco.
+const DAY_CANDIDATES = 10;
 
 // Nombre legible y slug de cada provincia tal como la escribe el inventario de AEMET.
 const PROVINCES = {
@@ -194,6 +198,7 @@ async function main() {
   await client.connect();
   const db = client.db(MONGODB_DB);
   const stats = {};
+  const dayRecords = {}; // MM-DD → candidatos
   let stations;
   try {
     const metas = await db.collection("station_meta").find({ historyComplete: true }).toArray();
@@ -210,6 +215,14 @@ async function main() {
         .toArray();
       const result = stationStats(station.id, docs);
       stats[station.id] = result;
+      if (station.capital) {
+        for (const [monthDay, entry] of Object.entries(calendarRecords(docs))) {
+          for (const [key, kind] of [["tmax", "hot"], ["tmin", "cold"]]) {
+            if (!entry[key]) continue;
+            (dayRecords[monthDay] = dayRecords[monthDay] || []).push({ slug: station.slug, id: station.id, kind, ...entry[key] });
+          }
+        }
+      }
       const rec = result.records && result.records.tmaxMax ? `${result.records.tmaxMax.value} °C (${result.records.tmaxMax.date})` : "sin récord";
       console.log(`${station.id.padEnd(6)} ${station.slug.padEnd(40)} ${String(docs.length).padStart(3)} bloques · ${String(result.years).padStart(3)} años · máx ${rec}`);
     });
@@ -228,7 +241,13 @@ async function main() {
     capitalStats[capital.slug] = full ? Object.fromEntries(SUMMARY_KEYS.filter((k) => k in full).map((k) => [k, full[k]])) : { id: capital.id, years: 0 };
   }
   await fs.writeFile(path.join(DATA_DIR, "capital-stats.json"), JSON.stringify({ generatedAt, minDaysPerYear: MIN_DAYS_PER_YEAR, stats: capitalStats }, null, 1) + "\n");
-  console.log(`\nGuardados data/stations.json (${stations.length}), data/station-stats.json y data/capital-stats.json`);
+
+  const days = {};
+  for (const monthDay of Object.keys(dayRecords).sort()) {
+    days[monthDay] = dayRecords[monthDay].sort((a, b) => Math.abs(b.value - b.mean) - Math.abs(a.value - a.mean) || a.slug.localeCompare(b.slug)).slice(0, DAY_CANDIDATES);
+  }
+  await fs.writeFile(path.join(DATA_DIR, "day-records.json"), JSON.stringify({ generatedAt, days }) + "\n");
+  console.log(`\nGuardados data/stations.json (${stations.length}), data/station-stats.json, data/capital-stats.json y data/day-records.json (${Object.keys(days).length} días)`);
 }
 
 if (require.main === module) {
