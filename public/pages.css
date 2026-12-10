@@ -194,6 +194,16 @@ h1 {
   .capitals td {
     padding: 10px 12px;
   }
+
+  /* Tabla de estaciones de una provincia: cuatro columnas con cifras en un móvil. */
+  .stations-table {
+    font-size: 14px;
+  }
+
+  .stations-table th,
+  .stations-table td {
+    padding: 10px 8px;
+  }
 }
 
 /* ---------- Artículos (/cambio-climatico-hay-esperanza…) ---------- */
@@ -440,4 +450,63 @@ h1 {
 
 .topic-list li + li {
   margin-top: 6px;
+}
+
+/* ---------- Histórico de AEMET (/historico-aemet y provincias) ---------- */
+.province-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.province-grid li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.province-grid span {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.section-title + p,
+.section-title + p + .table-wrap {
+  max-width: 70ch;
+}
+
+.section-title + p {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+}
+
+.steps {
+  max-width: 70ch;
+  padding-left: 1.25em;
+  color: var(--ink-soft);
+}
+
+.steps li + li {
+  margin-top: 8px;
+}
+
+.faq {
+  max-width: 70ch;
+  margin: 0;
+}
+
+.faq dt {
+  margin-top: 16px;
+  font-weight: 600;
+}
+
+.faq dd {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
 }

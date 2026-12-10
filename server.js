@@ -172,7 +172,7 @@ app.get("/sitemap.xml", (_req, res) => {
     .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`);
 });
 
-// Páginas indexables por capital. Salen del mismo HTML de la app con texto propio; la CDN las guarda un día.
+// Páginas indexables (fichas de estación, índices e histórico). Las fichas salen del mismo HTML de la app con texto propio; la CDN las guarda un día.
 const PAGE_CACHE = "public, s-maxage=86400, stale-while-revalidate=604800";
 
 app.get("/temperaturas", (_req, res) => {
@@ -190,13 +190,27 @@ for (const slug of seoPages.articleSlugs) {
   });
 }
 
+// Histórico de AEMET: índice por provincia y una página por provincia con dos o más estaciones.
+app.get("/historico-aemet", (_req, res) => {
+  res.set("Cache-Control", PAGE_CACHE).type("html").send(seoPages.renderHistoricoPage(SITE_URL));
+});
+
+app.get("/historico-aemet/:provincia", (req, res) => {
+  const slug = String(req.params.provincia || "");
+  if (slug !== slug.toLowerCase()) return res.redirect(301, `/historico-aemet/${encodeURIComponent(slug.toLowerCase())}`);
+  const html = seoPages.renderProvincePage(slug, SITE_URL);
+  if (!html) return res.status(404).type("html").send(seoPages.renderNotFoundPage());
+  res.set("Cache-Control", PAGE_CACHE).type("html").send(html);
+});
+
+// Ficha de cada estación con datos suficientes (capitales y el resto de data/stations.json).
 app.get("/estacion/:slug", (req, res) => {
-  const capital = seoPages.getCapital(req.params.slug);
-  if (!capital) return res.status(404).type("html").send(seoPages.renderNotFoundPage());
-  if (req.params.slug !== capital.slug) return res.redirect(301, `/estacion/${capital.slug}`);
-  const html = seoPages.renderStationPage(capital.slug, SITE_URL);
+  const station = seoPages.getStation(req.params.slug);
+  if (!station) return res.status(404).type("html").send(seoPages.renderNotFoundPage());
+  if (req.params.slug !== station.slug) return res.redirect(301, `/estacion/${station.slug}`);
+  const html = seoPages.renderStationPage(station.slug, SITE_URL);
   // Si la plantilla no se pudo preparar, la app normal sigue funcionando con esa estación.
-  if (!html) return res.redirect(302, `/?estacion=${encodeURIComponent(capital.id)}`);
+  if (!html) return res.redirect(302, `/?estacion=${encodeURIComponent(station.id)}`);
   res.set("Cache-Control", PAGE_CACHE).type("html").send(html);
 });
 

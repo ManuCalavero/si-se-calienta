@@ -4415,3 +4415,48 @@ html.is-morphing .panel {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Récords y clima mes a mes en la ficha de estación: la tabla de 6 columnas se desliza si no cabe. */
+/* Sin min-width: 0, una tabla ancha estira la rejilla de la tarjeta y corta los párrafos en el móvil. */
+.station-about > * {
+  min-width: 0;
+}
+
+.about-table-wrap {
+  overflow-x: auto;
+}
+
+/* Las cabeceras y etiquetas largas («Noches tropicales…», «Máx. media») se parten en dos líneas; las cifras no. */
+.station-about .about-table th {
+  position: static;
+  white-space: normal;
+}
+
+.about-months {
+  min-width: 340px;
+}
+
+.about-months th,
+.about-months td {
+  padding: 5px 4px;
+}
+
+.about-months td {
+  white-space: nowrap;
+}
+
+.about-months thead th {
+  line-height: 1.25;
+  vertical-align: bottom;
+}
+
+.about-months small {
+  display: block;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.about-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}

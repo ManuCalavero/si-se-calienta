@@ -48,10 +48,22 @@ export function formatDuration(seconds) {
   return `~${Math.ceil(s / 60)} min`;
 }
 
+// Nombres de AEMET a texto legible: «TALAVERA DE LA REINA» → «Talavera de la Reina».
+// Mismas reglas que lib/names.js (el servidor pinta el mismo texto en /estacion/<slug> y la página no se mueve).
+const LOWER_WORDS = new Set(["de", "del", "la", "las", "los", "el", "y", "i", "do", "da", "dos", "das", "en"]);
+const capitalize = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+
 export function titleCase(text) {
   return String(text || "")
     .toLowerCase()
-    .replace(/(^|[\s,.\-/(])(\p{L})/gu, (_match, sep, letter) => sep + letter.toUpperCase());
+    .replace(/(^|[\s,.\-/(])([\p{L}']+)/gu, (_match, sep, word, offset, whole) => {
+      const before = whole.slice(0, offset + sep.length).trimEnd();
+      const start = before === "" || /[,(/]$/.test(before);
+      if (!start && LOWER_WORDS.has(word)) return sep + word;
+      const elided = word.match(/^([dl])'(.+)$/u);
+      if (elided) return `${sep}${start ? elided[1].toUpperCase() : elided[1]}'${capitalize(elided[2])}`;
+      return sep + capitalize(word);
+    });
 }
 
 const COOL = [2, 157, 255];

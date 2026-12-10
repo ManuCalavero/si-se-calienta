@@ -89,12 +89,13 @@ Solo se aceptan estaciones que existan en el inventario de AEMET, para no gastar
 - La CSP en `server.js` permite los dominios de Google necesarios sin habilitar scripts inline.
 - Tras desplegar, se puede comprobar la recepción de visitas en el informe «En tiempo real» de Google Analytics (los bloqueadores pueden impedir el envío).
 
-## Páginas por capital (SEO)
+## Páginas por estación e histórico de AEMET (SEO)
 
-- `/estacion/<slug>` abre la misma app con la estación ya elegida, más un título, una descripción y un texto con las cifras reales de esa estación (para buscadores y para el usuario). `/temperaturas` lista todas las capitales. Ambas entran en `/sitemap.xml`.
-- Las capitales y su estación están en `data/capitals.json` (una a mano por capital; Palencia queda fuera hasta cargar el histórico de su estación 2401X).
-- Las cifras anuales (media por década, tendencia, año más cálido…) están en `data/capital-stats.json`. Se regeneran con `node scripts/build-capital-stats.js` (lee Atlas con `MONGODB_URI_READ`); conviene repetirlo cada año o al cargar estaciones nuevas, y hacer commit del resultado.
-- El servidor rellena la plantilla `public/index.html` (`lib/seo-pages.js`). Si algo no encaja, redirige a `/?estacion=<id>` y la app sigue funcionando.
+- `/estacion/<slug>` abre la misma app con la estación ya elegida, más un título, una descripción y dos textos con las cifras reales de esa estación: «¿Hace más calor que antes?» (tendencia, décadas) y «Récords y clima» (récords absolutos, días de calor y helada de antes y ahora, clima mes a mes y récord de cada mes). Hay ficha para las 51 capitales y para cada estación con al menos 10 años completos (`MIN_YEARS_PAGE` en `lib/seo-pages.js`).
+- `/temperaturas` lista las capitales. `/historico-aemet` agrupa todas las estaciones por provincia, con los récords más altos y más bajos, las series más largas y cómo descargar datos de AEMET; `/historico-aemet/<provincia>` lista las estaciones de cada provincia (solo si tiene dos o más). Todo entra en `/sitemap.xml`.
+- Las capitales y su estación están en `data/capitals.json` (una a mano por capital; Palencia queda fuera hasta cargar el histórico de su estación 2401X). El resto sale de `data/stations.json`: nombre legible, provincia y un slug que no cambia una vez publicado.
+- Las cifras están en `data/station-stats.json` (todas las estaciones) y `data/capital-stats.json` (el resumen anual de las capitales, que usa también el bot de Bluesky). Se regeneran las tres con `node scripts/build-station-stats.js` (lee Atlas con `MONGODB_URI_READ`; en local, fuera del sandbox; tarda menos de un minuto). Conviene repetirlo cada mes o al cargar estaciones nuevas, y hacer commit del resultado. Los cálculos están en `lib/climate-stats.js`: el año en curso no cuenta para medias ni tendencias, y se descartan valores imposibles, picos aislados y los meses cálidos con mínimas absurdas agrupadas (errores de las series antiguas).
+- El servidor rellena la plantilla `public/index.html` (`lib/seo-pages.js`). Si algo no encaja, redirige a `/?estacion=<id>` y la app sigue funcionando. Los nombres de AEMET pasan por `titleCase()` (`lib/names.js` en el servidor y `public/js/format.js` en la app: mismas reglas, para que el título no cambie al cargar).
 
 ## Publicación diaria en Bluesky
 
